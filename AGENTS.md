@@ -1,6 +1,6 @@
 # Heuristic Learning research protocol
 
-Apply the repository skill at `.agents/skills/explore-policy/SKILL.md` to experimental tasks. Read the selected experiment's TASK.md before changing anything.
+Apply the repository skill at `.agents/skills/explore-policy/SKILL.md` to experimental tasks. Read the selected experiment's TASK.md before changing anything. For new runs, also read the mandatory [HL Learning Protocol v2](.agents/skills/explore-policy/protocol.md) and [evidence index schema](.agents/skills/explore-policy/events.md). Existing frozen experiments remain unchanged; never retrofit evidence.
 
 ## Experiment isolation
 
@@ -20,6 +20,14 @@ Apply the repository skill at `.agents/skills/explore-policy/SKILL.md` to experi
 - Preserve unsuccessful attempts and versioned policy snapshots where useful.
 - Keep runtime programs deterministic given their inputs and explicitly supplied randomness; no runtime LLM or network calls.
 
+## Learning gates
+
+- Record recognizable prior knowledge and freeze a zero-feedback policy before any scored policy feedback.
+- Register five structurally different hypotheses before testing; at least one must challenge the dominant assumption, with at least two substantive feedback decisions and one ablation or simplification evaluation.
+- Keep an append-only evidence index (`hl-events.jsonl`) and immutable policy snapshots. Run the shared checker before declaring a completed development run.
+- Final performance must be compared to the zero-feedback policy on identical development cases with comparable budgets. A strong classical baseline and algorithm provenance review may be completed independently after freeze.
+- Independent held-out evaluation comes after freeze, in a separate task. Report incomplete gates, unknown provenance and measurement limitations honestly.
+
 ## Deliverables
 
-A completed experiment should have TASK.md, runnable environment and policy, evaluator, unit tests, ideas.md, append-only trial records, memory.md, report.md, and reproducible commands. Use standard Python tools unless the task requires more.
+A completed new experiment should have TASK.md, protocol.md, prior.md, runnable environment and policy, evaluator, unit tests, ideas.md, hl-events.jsonl, immutable policy versions, append-only trial records, memory.md, next-skill.md, report.md, and reproducible commands. Use standard Python tools unless the task requires more.
