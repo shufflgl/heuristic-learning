@@ -42,10 +42,10 @@ def build(out):
         page.write_text(html)
     # Land directly on the newest result. All older links stay stable.
     latest = entries[0][1]
-    (out / 'index.html').write_text(f"""<!doctype html><meta charset="utf-8">
+    (out / 'index.html').write_text(f"""<!doctype html><html lang="en"><meta charset="utf-8">
 <title>Heuristic Learning</title><link rel="icon" href="assets/logo.svg">
 <script>location.replace('./{latest}/' + location.search + location.hash)</script>
-<a href="./{latest}/">Heuristic Learning · {latest}</a>""")
+<a href="./{latest}/">Heuristic Learning · {latest}</a></html>""")
 
 
 if __name__ == '__main__':

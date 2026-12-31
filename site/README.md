@@ -8,12 +8,12 @@ python3 site/build.py "$out"
 python3 -m http.server --bind 127.0.0.1 --directory "$out" 4321
 ```
 
-Open the server root to see the latest experiment. The experiment menu links to each permanent subdirectory. All assets use relative paths to support the GitHub Pages project URL. Language defaults to the browser preference and can be switched or set with `?lang=zh` or `?lang=en`.
+Open the server root to see the latest experiment. The experiment menu links to each permanent subdirectory. All assets use relative paths to support the GitHub Pages project URL.
 
 ## Add a page
 
 1. Create `experiments/<slug>/web/page.json` with a unique, increasing number and a title, for example `{"number":2,"title":"Example"}`. Use a lowercase URL slug with digits or hyphens.
-2. Put the experiment's body fragment in `web/static/index.html`, its CSS in `web/static/style.css` and its JS module in `web/static/app.js`. The build wraps the fragment with the shared layout. Set the status text and provide a sibling experiment report in `experiments/<slug>/report.md`. The shared layout provides `tr(chinese, english)` and bilingual spans.
+2. Put the experiment's body fragment in `web/static/index.html`, its CSS in `web/static/style.css` and its JS module in `web/static/app.js`. The build wraps the fragment with the shared layout. Set the status text and provide a sibling experiment report in `experiments/<slug>/report.md`. Write the page, controls and accessibility labels in English.
 3. Optionally supply `web/export.py OUTPUT_DIR` to generate public data into the page directory. Only the static directory and generated outputs are published. Review all contents before deploying.
 4. Build and test locally. The 2048 exporter verifies the archived hashes and simulates every recorded action in the six full runs. The client loads one game at a time. A deep link such as `2048/?trial=33&seed=58&step=1855` opens the position after 1,855 completed moves.
 

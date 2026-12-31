@@ -1,9 +1,9 @@
-# 建议单独评审：用反例检查候选动作的筛选
+# Proposal for separate review — test action pruning with counterexamples
 
-适用于有随机环境响应、决策时限严格、需要先删动作再搜索的任务。
+Use this method when the environment responds stochastically and a tight decision budget calls for pruning actions before search.
 
-1. 在同一观测上同时记录筛选前的合法动作、静态分、保留集，以及每个动作经一次环境响应后的可继续概率。只使用公开的转移分布。选取筛选器与完整策略分歧的局面，特别是失败前最后一个仍可选择的状态。
-2. 若所有保留动作都比某个淘汰动作更容易立即失败，就把该状态保留为回归样例。分别测试只在根部筛选、只在内部筛选和两处都筛选，计算筛选本身的工作量。在完整回合上复核均分和尾部表现。
-3. 本实验 21/3/349 中，静态筛选留下的两个方向均有 90% 的概率立即结束，被排除的两个都可以继续。仅根部筛选输掉全部 8 个配对，内部筛选仍赢了 4 个。筛选的位置会改变代价。
+1. For the same observation, record all legal actions before pruning, their static scores, the retained actions and the probability of continuing after one environment response to each action. Use only the publicly specified transition distribution. Examine positions where the pruned and full policies disagree, especially the last state before failure with more than one legal action.
+2. If every retained action has a higher probability of immediate failure than some discarded action, save that state as a regression case. Test pruning at the root only, at internal nodes only and at both. Count the work of pruning itself. Check the mean score and tail performance over complete episodes.
+3. In trial 21, seed 3, move 349, each of the two directions retained by static pruning had a 90% chance of ending the game immediately. Both discarded moves guaranteed another turn. Root-only pruning lost all eight paired comparisons. Internal pruning still won four. The cost of pruning depends on where it occurs.
 
-边界：能多走一步未必提高最终回报。当转移分布未知、响应空间过大或任务允许有收益的主动终止时，不能把估计的存活率当作硬约束。必要时用独立开发样本估计不确定性，仍以任务主指标做最终判断。
+Surviving one more turn may have little effect on the final reward. Avoid treating estimated survival probability as a hard constraint when the transition distribution is unknown, the response space is too large or stopping voluntarily can pay off. Where necessary, estimate uncertainty on independent development samples. Use the task's primary metric for the final decision.

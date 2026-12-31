@@ -1,11 +1,11 @@
-# 开发记录中的可复用结论
+# Lessons from the development runs
 
-以下均来自开发种子，编号对应 trials/。观察与解释分开记录，原始轨迹优先于推测。
+All findings come from development seeds. References such as 02/8/127 identify the trial in `trials/`, the seed and the move index. Treat the recorded trajectories as evidence and the proposed explanations as hypotheses.
 
-- **识别无分值的危险。** 贪心在 02/8/127 遇到三个零分动作，按顺序向左，生成 4 后结束。向上则两种生成都能继续。02/58/143 同样只余一格、最大砖 128，却可以通过纵向合并腾出空间。一步分数并不总能区分有无后路。06 在这两处都向上。
-- **区分期望与悲观估计。** 06 相对静态评分 05 在 8 局全胜。把期望换成最坏结果的 07 仅赢 2 局，最低分也更低。不能据此推断所有风险惩罚都无效。
-- **看配对差，保留反例。** 11 比 06 的总分多 170376，种子 5 贡献 126612，种子 6 却少 34496。14 在 6 上得到 80552，恢复了这一退步。不要从单次大砖得出稳定性结论。
-- **不要过早删方向。** 21/3/349 向上可保留下一轮合并，虽然其静态分落后约 58055。静态门槛把两个保证能继续的动作都排除了。详见 next-skill.md。预测性解释是移动高砖暂时打乱顺序却可能创造后续合并。
-- **记录实际执行。** 18/4/1021 策略提出向上，超过时限后实际向左。分数应该用执行串回放，不能只靠以后重跑策略推断。CPU 耗时异常没有稳定复现，不能归因于特定代码。
-- **重复验证，不抹掉少数退步。** 在 26 对 25 的完整比较中，0、2、20、34、41、62 分别少 19312、13984、24804、14860、14364、1296 分。20 的末盘两大砖分散在对角，25 同期却有两个 2048 相邻。试图统一各行各列方向的 30 和 31 恢复了 0、2 在 26 中的部分或全部损失，但八局均分更低，且 p95 接近翻倍。没有把这两种变体推到完整集，也没有据此断言它们能修复 20。
-- **不要把重跑差异算成算法进步。** 32 和 33 只在 40、55、58 出现轨迹分歧，首次分歧均与超时吻合。34 的五个开发种子复测未超时，58 从 113660 降至 71984。报告保留完整运行和复测两种结果。冻结后不再为任何一个种子修改策略。
+- **Spot danger when moves earn no points.** At 02/8/127, the greedy policy broke a three-way tie at zero points by choosing left, the first move in its ordering. A 4 spawned and ended the game. Moving up would have allowed play to continue after either spawn. At 02/58/143, the board also had one empty cell and a maximum tile of 128, but a vertical merge could make room. Immediate gain alone can miss a chance to survive. Trial 06 chose up in both positions.
+- **Compare expected and worst-case outcomes.** Trial 06 beat the static evaluator in 05 on all eight seeds. Trial 07 replaced the expectation with the worst possible outcome, won only two games against 06 and had a lower minimum score. Other risk penalties may still help.
+- **Inspect paired differences and keep counterexamples.** Trial 11 outscored 06 by 170,376 points in total. Seed 5 contributed 126,612 points, while seed 6 lost 34,496. Trial 14 scored 80,552 on seed 6, recovering that loss. A single large tile says little about consistency.
+- **Keep promising directions in play.** At 21/3/349, moving up preserved a merge for the next turn despite trailing by about 58,055 points in the static evaluation. The static cutoff eliminated both moves that guaranteed another turn. One possible explanation is that shifting a large tile can briefly disrupt tile order while creating a future merge. See `next-skill.md`.
+- **Record executed moves.** At 18/4/1021, the policy proposed up, exceeded the time limit and played left under the fallback rule. Reconstruct scores by replaying the executed moves. A later policy run may take a different path. The CPU time spike did not recur consistently enough to attribute it to any particular code.
+- **Retest regressions even when they affect few seeds.** In the full comparison, 26 scored less than 25 on seeds 0, 2, 20, 34, 41 and 62 by 19,312, 13,984, 24,804, 14,860, 14,364 and 1,296 points respectively. Late in seed 20, the two largest tiles in 26 were far apart along a diagonal. At the corresponding stage in 25, two 2048 tiles were adjacent. Trials 30 and 31 tried to align the ordering of rows and columns. They recovered some or all of the losses on seeds 0 and 2, but their eight-game means fell and p95 latency nearly doubled. Neither variant advanced to the full set. Whether either would help seed 20 remains unknown.
+- **Separate run-to-run variation from algorithmic gains.** Trajectories in 32 and 33 diverged only on seeds 40, 55 and 58. Each first divergence coincided with a timeout. Trial 34 retested five development seeds without timeouts. The score on seed 58 fell from 113,660 to 71,984. The report retains both the full runs and the retest. No further changes will be made to the frozen policy for any seed.

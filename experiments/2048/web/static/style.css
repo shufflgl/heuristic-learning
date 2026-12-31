@@ -100,4 +100,4 @@ select{font-size:12px}
 
 #note{margin-top:5px;font-size:13px;line-height:1.5;color:#4b526b}
 #bars button.tie:before{background:#a7adbf}
-@media(max-width:360px){.headline strong{font-size:32px}#plot text{font-size:9px}.report{font-size:11px}.controls{gap:2px}#tabs{gap:6px}}
+@media(max-width:360px){.report{white-space:nowrap}#status{display:flex;margin:3px 0 0;width:max-content}#performance h2{font-size:15px}#performance h2 svg{display:none}#metric{padding-left:8px;padding-right:24px;background-position:right 5px center}.headline strong{font-size:32px}#plot text{font-size:9px}.report{font-size:11px}.controls{gap:2px}#tabs{gap:6px}}

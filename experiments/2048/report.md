@@ -1,86 +1,86 @@
-# 2048 实验报告
+# 2048 experiment report
 
-**开发集 64 局，最终均分 74787.56，中位数 73978，最高分 178104。** 62 局达到 2048。每步 CPU 耗时 p95 为 1.883 ms，2 次超过 25 ms。策略已冻结，独立评测待进行。
+**Across 64 development games, the final policy averaged 74,787.56 points, with a median of 73,978 and a high score of 178,104.** It reached 2048 in 62 games. The 95th percentile of CPU time per decision was 1.883 ms. Two decisions exceeded 25 ms. The policy is frozen. Independent evaluation is pending.
 
-## 实验问题与边界
+## Research question and scope
 
-在每次决策最多 25 ms CPU、最多尝试 4096 个方向的条件下，一个只读当前盘面的确定性程序，能比随机和即时得分贪心策略多得多少分？
+With a budget of 25 ms of CPU time and up to 4,096 directional slide attempts per decision, how much can a deterministic program that sees only the current board improve on random play and a greedy policy that maximizes immediate score?
 
-全部选择都用开发种子 0–63。小样本固定为 0–7，完整比较包括这 8 局。独立评测待实验所有者在冻结后提供种子。文中各策略共享初始种子，盘面分叉后空位集合会改变，后续生成位置并不保证相同。多次选择使用了同一批数据，不能据此推断未见种子上的胜率或最优性。
+All policy selection used development seeds 0–63. Every small probe used seeds 0–7, and the full comparisons included those eight games. The experiment owner will supply independent seeds after the freeze. Policies started from the same seeds, but once their boards diverged, the sets of empty cells could differ. Later spawns could therefore land in different positions. Repeated selection on these data limits what we can infer about win rates on unseen seeds or the optimality of the chosen policy.
 
-## 规则与计量
+## Rules and measurements
 
-- 4×4 不可变元组，0 为空格，非零值为实际砖值。沿滑动方向压紧，每块原砖最多合并一次，合并后的值计入分数。环境独占每局的随机数生成器。开局生成两次，每次有效动作后生成一次，等概率选空格，90% 生成 2，10% 生成 4。无效滑动不消耗随机数。到达 2048 后继续至无合法动作。
-- 控制组为独立固定随机流的合法均匀选择和即时得分最大化。确定性根动作同分按左、右、上、下选取。评测器对每次策略调用测量进程 CPU 时间，返回时检查，超时或非法则执行首个合法方向并保留整局。这是事后计时，无法硬中断任意代码。p95 为全部决策合并后的最近秩分位数。墙钟含进程池启动与汇总，决策 CPU 为跨进程求和。
-- Linux x86-64，AMD EPYC 9V45，5 个可见逻辑 CPU，容器配额 4 核，32 GiB，Python 3.12.14 标准库。每个试验 4 个单线程工作进程分局并行，每次只评测一个策略。先通过 11 项测试并锁定 [协议](protocol.md)、环境、基线与评测器，后续未修改，见 [校验清单](trials/protocol.sha256)。
-- [原始假设](ideas.md) 在跑新候选前写入。[试验日志](trials/journal.md) 按执行顺序保留决策和失败。编号对应 trials/ 下的 JSON，各自保存命令、版本、分局成绩、耗时、异常及完整执行动作。
+- The board is an immutable 4×4 tuple of rows. Zero denotes an empty cell. Other entries are the actual tile values. Tiles slide together in the chosen direction. Each original tile can merge at most once per move, and each merge adds the resulting value to the score. The environment owns the random number generator for each game. It spawns two tiles at the start and one after each valid move. Each spawn selects an empty cell uniformly and places a 2 with 90% probability or a 4 with 10% probability. Invalid slides consume no randomness. Play continues past 2048 until no legal move remains.
+- The random control samples uniformly from legal moves using a separate random stream with a fixed seed. The greedy control maximizes immediate score. Deterministic policies break ties at the root in the order left, right, up, down. The evaluator measures process CPU time for each policy call and checks the limit on return. For a late or illegal proposal, it plays the first legal direction and retains the entire game. This check cannot interrupt arbitrary code mid-call. The p95 is the nearest-rank percentile pooled over all decisions. Wall time includes worker pool startup and aggregation. Decision CPU time sums across workers.
+- The machine ran Linux x86-64 on an AMD EPYC 9V45 with 5 visible logical CPUs, a container quota of 4 cores, and 32 GiB of memory. The experiment used Python 3.12.14 and its standard library. Each trial evaluated one policy at a time, distributing games across 4 single-threaded worker processes. After 11 tests passed, we froze the [protocol](protocol.md), environment, baselines, and evaluator. They remained unchanged, as recorded in the [checksum manifest](trials/protocol.sha256).
+- We recorded the [initial hypotheses](ideas.md) before running new candidates. The [trial journal](trials/journal.md) preserves decisions and failures in execution order. Trial numbers correspond to JSON files in `trials/`. Each file records the command, versions, scores by game, timings, incidents, and complete sequence of executed moves.
 
-## 小样本筛选
+## Small probes
 
-下表只比较 0–7 这八局。相同种子上贪心均分为 2627.5。表内数字均为终局均分。
+All results below are mean final scores on seeds 0–7 only. The greedy policy averaged 2,627.5 on these eight games.
 
-| 编号 | 对照与变化 | 结果 |
+| Trials | Variants in trial order | Mean scores |
 |---|---|---|
-| 03–05 | 最大化空格、固定蛇形路径、行列有序性 | 3037、3037.5、4346 |
-| 06–07 | 有序性加一轮生成和应对，按期望或按最坏情况 | 37611.5、25916.5 |
-| 08–10 | 在 06 上去掉级别成本、相邻对奖励、同时去掉 | 26958、32365、22880 |
-| 11 | 整棵树容得下才从两步扩到三步 | 58908.5 |
-| 12–14 | 按 9:1 或等额分配搜索工作，重构等额版 | 69265、73534、73534 |
-| 15–17 | 降低顺序惩罚、内部只留前二、同时应用 | 54522.5、61784.5、69255 |
-| 18–20 | 在 14 上重复 08–10 的特征删减 | 70553、61788、53390.5 |
-| 21–24 | 静态分差筛根、筛内部、两处筛、原版工作量减半 | 13858.5、65449、17511、57546.5 |
-| 27–29 | 看完第一轮生成后留两个或三个方向、拥挤时切换分配 | 57264.5、70728.5、63690 |
-| 30–31 | 要求平行线倾向同一侧，弱或强惩罚 | 59313.5、61374.5 |
+| 03–05 | Maximize empty cells, follow a fixed snake path, favor ordered rows and columns | 3,037 / 3,037.5 / 4,346 |
+| 06–07 | Add one spawn and response to the ordering heuristic, using expected value or the worst case | 37,611.5 / 25,916.5 |
+| 08–10 | Remove the rank cost, the adjacent-pair bonus, or both from 06 | 26,958 / 32,365 / 22,880 |
+| 11 | Extend from two moves to three only when the entire tree fits | 58,908.5 |
+| 12–14 | Allocate search work in a 9:1 ratio, split it equally, refactor the equal split | 69,265 / 73,534 / 73,534 |
+| 15–17 | Reduce the ordering penalty, keep only the top two internal moves, apply both changes | 54,522.5 / 61,784.5 / 69,255 |
+| 18–20 | Use trial 14 as the baseline and repeat the feature removals from 08–10 | 70,553 / 61,788 / 53,390.5 |
+| 21–24 | Prune by static score gap at the root, internally, or both, then halve the original work budget without pruning | 13,858.5 / 65,449 / 17,511 / 57,546.5 |
+| 27–29 | Keep two or three directions after evaluating the first spawn, switch allocation on crowded boards | 57,264.5 / 70,728.5 / 63,690 |
+| 30–31 | Penalize parallel lines that favor opposite ends, weakly or strongly | 59,313.5 / 61,374.5 |
 
-**有用的结构改变。** 06 在 8 局中全部超过 05。换成最坏情况后，最低分也从 10392 降至 7924。11 对 06 的净增分中约 74% 来自种子 5，种子 6 反而退步 34496 分。14 对种子 6 重测得到 80552，超过 06 的 69964。13 与 14 的 26525 个动作完全一致。
+**Which structural changes helped?** Trial 06 beat 05 in all 8 games. Switching to worst-case search also lowered the minimum score from 10,392 to 7,924. Seed 5 accounted for about 74% of the net gain from 06 to 11, while seed 6 lost 34,496 points. On retesting seed 6, trial 14 scored 80,552, above the 69,964 in 06. Trials 13 and 14 made exactly the same 26,525 moves.
 
-**简化与反例。** 两轮特征消融中，删除任一项或两项都降低均分。18 有两次超时，其中一次改变动作，因此无法单独归因于评分项。21 在种子 3 的第 349 步（从 0 计）仅留下向右和向下，两者在生成 2 后都立即结束。淘汰的两个方向在生成 2 或 4 时都能继续。这个反例已加入测试。对末期局面，静态有序性可能掩盖下一步的生存机会。详见 [开发笔记](memory.md) 和 [方法建议](next-skill.md)。
+**Simplification and a counterexample.** In both rounds of feature ablation, removing either term or both lowered the mean. Trial 18 had two timeouts, one of which changed the move, so we cannot isolate the effect of the scoring change. At move 349 (zero-based) on seed 3, trial 21 retained only right and down. Both ended the game immediately if a 2 spawned. Both discarded moves allowed play to continue after either a 2 or a 4. This case is now a regression test. Late in a game, a static preference for order can obscure opportunities to survive the next spawn. See the [development notes](memory.md) and [methodological recommendation](next-skill.md).
 
-## 选中的策略
+## Selected policy
 
-[policy.py](policy.py) 只依赖 Python 标准库。对非终局调用 `choose(board)`。搜索枚举合法方向，按公开概率枚举生成位置和砖值，再在下一步取最大值，即期望极大搜索（expectimax）。没有运行时训练、网络、随机抽样或未来生成信息。
+[policy.py](policy.py) depends only on the Python standard library. Call `choose(board)` on a nonterminal board. The policy uses expectimax. For each legal slide, it considers all possible spawn positions and tile values, then averages the best responses using the known spawn probabilities. It uses no runtime training, network calls, random sampling, or information about future spawns.
 
-对每个滑动后、生成前的棋盘，累加四行四列的分数。每条线中非空砖的级别为以 2 为底的对数，空格记作 0。每空格加 270，去零后每对相邻同级砖加 700，每个非空级别 r 扣除 11 × r^3.5。再将包含空格的级别取四次方，分别累计相邻上升量和下降量，扣掉两者中较小值的 47 倍。这项代价允许每条线自行选择方向。相邻对是潜在机会，连续三个同值会算两对。实际滑动仍严格限制一次合并。搜索中确认无合法动作的节点取 −10⁹。
+The heuristic scores the board after a slide and before the next spawn by summing scores for the four rows and four columns. A tile’s rank is the base-2 logarithm of its value. Empty cells have rank 0. Each line earns 270 per empty cell and 700 per adjacent pair of equal ranks after gaps are removed. Each occupied rank r incurs a cost of 11 × r^3.5. To measure order, raise all ranks to the fourth power, including zeros. Add up all the rises between adjacent cells and, separately, the magnitudes of all the falls. Subtract 47 times the smaller total. This lets each line favor either direction. The pair bonus measures potential opportunities, so three equal tiles in a row count as two pairs. The actual slide still limits each tile to one merge. Search assigns −10⁹ to nodes confirmed to have no legal move.
 
-**工作量上界。** 一次决策最多 1024 个决策节点，每个尝试四个方向。根使用一个节点，剩余预算在合法动作间均分。滑动后若有 E 个空格而不足 2E 个节点，就直接静态估值。否则先为每个位置和两种砖值各保留一次决策。把剩余的 B 个节点按出现概率分配，每个位置的 2 和 4 分支分别获得向下取整的 9B/(10E) 和 B/(10E)，总额不会超过 B。每个分支再平分给合法应对。缓存只减少实际展开，跨决策仅保留与局面历史无关的行查找表。故不会超过 4096 次方向尝试。等额版本改变的是工作分配，计算期望时两版均用真实的 9:1 概率。
+**Work bound.** A decision can expand at most 1,024 decision nodes, each trying four directions. The root uses one node and splits the rest equally among legal moves. If a slide leaves E empty cells and fewer than 2E nodes remain, the policy uses the static value. Otherwise, it reserves one decision for each combination of position and tile value. It allocates the remaining B nodes in proportion to spawn probability. At each position, the 2 and 4 branches receive 9B/(10E) and B/(10E) nodes respectively, each rounded down. The total cannot exceed B. Each branch then divides its share equally among legal replies. Caching can only reduce actual expansions. Only row lookup tables independent of game history persist between decisions. The search therefore attempts at most 4,096 directions. The equal-split variant changes the work allocation. Both variants use the true 9:1 probabilities when computing expectations.
 
-## 完整开发集选择
+## Selection on the full development set
 
-两步搜索 25 是便宜的结构对照。局部预算的两个版本在 8 局上均分和中位数排序相反，所以都进入 64 局比较。等额版 26 对 25 为 58 胜 6 负。加权版 32 对 26 为 33 胜 31 负，平均多 6486.06 分，配对差的中位数仅为 150 分。按预定主指标选择加权版，同时保留等额版较稳定的最低砖值表现。
+The two-move search in 25 provided a low-cost structural control. The two local budget allocations ranked in opposite orders by mean and median on eight games, so both advanced to all 64 games. The equal split in 26 beat 25 on 58 seeds and lost on 6. The weighted split in 32 beat 26 on 33 seeds and lost on 31. Its mean advantage was 6,486.06 points, but the median paired difference was only 150 points. We selected the weighted variant on the prespecified primary metric. Even so, the lowest maximum tile across games was higher with the equal split.
 
-| 试验 | 均分 | 中位数 | 最高分 | p95 / 峰值 CPU ms | 决策 CPU 秒 | 墙钟秒 | 非法 / 超时 |
+| Trial | Mean | Median | Maximum | p95 / peak CPU ms | Decision CPU s | Wall s | Invalid / timeouts |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| 01 随机 | 1114.69 | 1080 | 2356 | 0.006 / 1.341 | 0.037 | 0.039 | 0 / 0 |
-| 02 贪心 | 3377.69 | 3056 | 12868 | 0.006 / 1.060 | 0.077 | 0.070 | 0 / 0 |
-| 25 两步期望 | 31799.38 | 28048 | 77636 | 0.390 / 6.341 | 21.571 | 5.951 | 0 / 0 |
-| 26 等额 | 66392.12 | 67084 | 135004 | 2.124 / 12.643 | 238.043 | 61.508 | 0 / 0 |
-| 32 加权原型 | 72878.19 | 72150 | 178104 | 1.997 / 126.744 | 283.600 | 74.012 | 0 / 5 |
-| 33 独立实现 | 74787.56 | 73978 | 178104 | 1.883 / 161.610 | 266.755 | 70.525 | 0 / 2 |
+| 01 Random | 1114.69 | 1080 | 2356 | 0.006 / 1.341 | 0.037 | 0.039 | 0 / 0 |
+| 02 Greedy | 3377.69 | 3056 | 12868 | 0.006 / 1.060 | 0.077 | 0.070 | 0 / 0 |
+| 25 Two-move expectimax | 31799.38 | 28048 | 77636 | 0.390 / 6.341 | 21.571 | 5.951 | 0 / 0 |
+| 26 Equal split | 66392.12 | 67084 | 135004 | 2.124 / 12.643 | 238.043 | 61.508 | 0 / 0 |
+| 32 Weighted prototype | 72878.19 | 72150 | 178104 | 1.997 / 126.744 | 283.600 | 74.012 | 0 / 5 |
+| 33 Standalone implementation | 74787.56 | 73978 | 178104 | 1.883 / 161.610 | 266.755 | 70.525 | 0 / 2 |
 
-| 各局最大砖 | 32 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096 | 8192 |
+| Maximum tile per game | 32 | 64 | 128 | 256 | 512 | 1024 | 2048 | 4096 | 8192 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 01 随机 | 2 | 25 | 31 | 6 | 0 | 0 | 0 | 0 | 0 |
-| 02 贪心 | 0 | 3 | 19 | 31 | 10 | 1 | 0 | 0 | 0 |
-| 25 两步期望 | 0 | 0 | 1 | 0 | 3 | 13 | 32 | 15 | 0 |
-| 26 等额 | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 39 | 7 |
-| 32 加权原型 | 0 | 0 | 0 | 0 | 0 | 2 | 14 | 37 | 11 |
-| 33 独立实现 | 0 | 0 | 0 | 0 | 0 | 2 | 14 | 35 | 13 |
+| 01 Random | 2 | 25 | 31 | 6 | 0 | 0 | 0 | 0 | 0 |
+| 02 Greedy | 0 | 3 | 19 | 31 | 10 | 1 | 0 | 0 | 0 |
+| 25 Two-move expectimax | 0 | 0 | 1 | 0 | 3 | 13 | 32 | 15 | 0 |
+| 26 Equal split | 0 | 0 | 0 | 0 | 0 | 0 | 18 | 39 | 7 |
+| 32 Weighted prototype | 0 | 0 | 0 | 0 | 0 | 2 | 14 | 37 | 11 |
+| 33 Standalone implementation | 0 | 0 | 0 | 0 | 0 | 2 | 14 | 35 | 13 |
 
-## 最终表现、退步与复测
+## Final results, regressions, and retests
 
-**最终实现 33 的开发均分为 74787.56，是贪心的 22.14 倍。** 配对平均多 71409.88 分，64 局全部超过贪心。62 局达到 2048，48 局达到 4096，13 局达到 8192。最高分来自种子 44，第 3762 步向下合出 8192。最低分为种子 12 的 15756，末盘的 1024 和 512 分居两侧。与等额版相比，最终实现平均高 8395.44 分，但仍输 30 局，种子 7 少 100752 分。若重视每一局都能合出 2048，等额版在这批数据上表现更稳。
+**The final implementation in 33 averaged 74,787.56 points on the development set, 22.14 times the greedy mean.** It beat greedy on all 64 seeds by an average of 71,409.88 points. It reached 2048 in 62 games, 4096 in 48, and 8192 in 13. The highest score came on seed 44, where a downward slide at move 3,762 made 8192. The lowest score was 15,756 on seed 12, where 1024 and 512 finished on opposite sides of the board. The final policy averaged 8,395.44 points more than the equal split but lost 30 games, including a 100,752-point deficit on seed 7. For reaching 2048 every game, the equal split was more reliable on these seeds.
 
-对两步搜索，最终实现 56 胜 8 负。26 的六个退步种子中，0、2、20、41 在 33 中超过两步对照。34、62 仍分别落后 14628、46660 分。另有 1、8、21、29、35、49 退步。局部失败不能直接归因于某个末盘动作，两版通常早已走上不同路径。
+Against the two-move search, the final implementation won 56 games and lost 8. Of the six seeds where 26 regressed, 33 beat the two-move control on 0, 2, 20, and 41. It still trailed by 14,628 and 46,660 points on 34 and 62 respectively. It also regressed on 1, 8, 21, 29, 35, and 49. The policies usually diverged much earlier in the game, so these losses cannot be attributed directly to a particular endgame move.
 
-**时限与复现。** 33 是按 32 的规则去掉研究开关和仓库依赖后的实现。单次调用的缓存显式传递，不再用递归闭包。32 与 33 有 61 局动作串逐字相同。32 在种子 40 和 55 超时后改为向左，33 则分别向上、向右。33 的 216380 次调用中，种子 58 的第 1855、1856 步分别耗时 26.692 和 161.610 ms，都从向下改为向左。三局首次分歧都能由超时解释。不能把两版均分差记作代码整理带来的收益。
+**Time limits and reproducibility.** Trial 33 implements the rules of 32 without the experimental switches or repository dependencies. It passes the per-call cache explicitly instead of using a recursive closure. Trials 32 and 33 produced identical action strings in 61 games. On seeds 40 and 55, timeouts in 32 triggered fallback moves to the left. Trial 33 moved up and right respectively. Among 216,380 calls in 33, moves 1,855 and 1,856 on seed 58 took 26.692 and 161.610 ms respectively. Both proposed down and fell back to left. Timeouts explain the first divergence in each of these three games. The difference in means cannot be credited to the refactor.
 
-冻结后单独复测 32 或 33 出现过超时的全部 5 个开发种子（34），19186 次决策没有超时，峰值 24.626 ms。24、31、40、55 与 33 完全一致。58 与 32 完全一致，得分从 33 的 113660 降至 71984。单独在 7 个超时前盘面各重复调用 30 次，最大 3.620 ms。峰值原因未确定，不能保证硬实时。保留 33 的原始统计，不用复测替换分数。
+After the freeze, trial 34 reran all 5 development seeds with a timeout in 32 or 33. Across 19,186 decisions, it recorded no timeouts and a peak of 24.626 ms. Seeds 24, 31, 40, and 55 matched 33 exactly. Seed 58 matched 32 exactly, dropping from 113,660 points in 33 to 71,984. We also tested the 7 boards where those timeouts occurred, calling the policy 30 times per board in isolation. The slowest call took 3.620 ms. The cause of the spikes remains unknown. There is no hard real-time guarantee. We kept the original statistics from 33 without substituting retest scores.
 
-## 冻结与复现
+## Freeze and reproduction
 
-- 从首个基线到冻结用时 9 分 30 秒（UTC 02:24:53 至 02:34:23），在 30 分钟预算内完成预定比较、消融和实现复测后停止搜索。冻结前 33 批共 600 局，1232480 次决策，0 次非法，11 次超时，累计决策 CPU 1395.57 秒，批次墙钟合计 402.48 秒。含重复试验，并非 600 个不同种子。冻结后 34 另用 7.72 秒，报告和归档校验不计入探索时间。
-- 最终文件 [policy.py](policy.py) 的 SHA-256 为 `2cf50be8f9c7731aaebbe62ac2daa145ec813fbc7dc959f7aa0e7b366c36fc74`。仅使用标准库。环境、协议与评测器另有摘要。独立留出评测尚未执行，等待实验所有者提供独立种子。不可用独立成绩回调策略。
-- 从仓库根目录运行以下命令。省略 `--out` 只打印指标。若要保留新试验，指定从未使用过的路径。完整历史命令可在每个 JSON 的 command 字段中找到。
+- The search took 9 minutes and 30 seconds from the first baseline to the freeze (02:24:53–02:34:23 UTC). We stopped within the 30-minute budget after completing the planned comparisons, ablations, and implementation retest. The 33 batches before the freeze covered 600 games, 1,232,480 decisions, 0 illegal proposals, and 11 timeouts. Total decision CPU time was 1,395.57 seconds. Batch wall times summed to 402.48 seconds. The 600 games include repeated seeds. Trial 34 took another 7.72 seconds after the freeze. Exploration time excludes report writing and archive verification.
+- The final [policy.py](policy.py) has SHA-256 `2cf50be8f9c7731aaebbe62ac2daa145ec813fbc7dc959f7aa0e7b366c36fc74`. It uses only the standard library. Separate hashes cover the environment, protocol, and evaluator. Independent held-out evaluation remains pending until the experiment owner supplies independent seeds. Do not tune the policy on held-out results.
+- Start at the repository root and run the commands below. Omitting `--out` prints metrics only. To save a new trial, specify a previously unused path. Each trial JSON contains its full original command in the `command` field.
 
 ```sh
 cd experiments/2048
@@ -100,4 +100,4 @@ python3 replay.py trials/33_final.json --seed 44 --move 3762 -1
 python3 replay.py trials/33_final.json --seed 58 --move 1855 1856
 ```
 
-独立评测仍用同一条 `policy:choose` 命令，将 `--seeds` 的参数替换为所有者给出的、与开发集不重叠的整数列表或闭区间。先核对冻结摘要，结果另存。已有记录的动作串可直接回放，不受新的 CPU 耗时波动影响。
+For independent evaluation, use the same `policy:choose` command and replace the `--seeds` argument with the owner’s list of integers or inclusive range. These seeds must be disjoint from the development set. Check the frozen hashes first and save results separately. Replaying stored action strings avoids any effect from CPU timing variation on a new run.

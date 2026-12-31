@@ -1,8 +1,8 @@
 <div class="dashboard">
 <section id="performance" class="card">
   <div class="heading">
-    <h2><svg viewBox="0 0 24 24"><path d="M3 18l7-8 4 4 7-9m-7 0h7v7"/></svg><span lang="en">Policy progression</span><span lang="zh">策略演进</span></h2>
-    <select id="metric" aria-label="Metric / 指标"></select>
+    <h2><svg viewBox="0 0 24 24"><path d="M3 18l7-8 4 4 7-9m-7 0h7v7"/></svg><span>Policy progression</span></h2>
+    <select id="metric" aria-label="Metric"></select>
   </div>
   <div class="headline"><strong id="value">—</strong><span id="delta"></span></div>
   <div class="caption" id="description"></div>
@@ -12,19 +12,19 @@
 </section>
 <section id="player" class="card">
   <div class="heading">
-    <h2><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg><span lang="en">Game replay</span><span lang="zh">对局回放</span></h2>
-    <select id="seed" aria-label="Seed / 种子"></select>
+    <h2><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M10 9l5 3-5 3z"/></svg><span>Game replay</span></h2>
+    <select id="seed" aria-label="Seed"></select>
   </div>
   <div id="track">
-    <div class="row"><select id="policy" aria-label="Policy / 策略"></select><span id="score"></span></div>
+    <div class="row"><select id="policy" aria-label="Policy"></select><span id="score"></span></div>
     <div id="board" role="img"></div>
-    <div id="timeline"><input aria-label="Move / 步数" type="range" id="step" min="0" value="0"></div>
+    <div id="timeline"><input aria-label="Move" type="range" id="step" min="0" value="0"></div>
     <div class="controls">
       <button id="prev"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 8 12l11 7z"/></svg></button>
       <button id="play"></button>
       <button id="next"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l11 7-11 7z"/></svg></button>
       <output id="count"></output>
-      <select id="speed" aria-label="Playback speed / 播放速度"><option>1×</option><option selected>4×</option><option>16×</option><option>64×</option></select>
+      <select id="speed" aria-label="Playback speed"><option>1×</option><option selected>4×</option><option>16×</option><option>64×</option></select>
     </div>
   </div>
   <p id="error" role="alert" hidden></p>
@@ -32,25 +32,28 @@
 </div>
 <section class="card lower">
 <div id="tabs">
-<button data-panel="compare"><span lang="en">Seed comparison</span><span lang="zh">逐局对比</span></button>
-<button data-panel="history"><span lang="en">Trial log</span><span lang="zh">试验记录</span> <small>34</small></button>
-<button data-panel="method"><span lang="en">Method</span><span lang="zh">评测方法</span></button>
+<button data-panel="compare"><span>Seed comparison</span></button>
+<button data-panel="history"><span>Trial log</span> <small>34</small></button>
+<button data-panel="method"><span>Method</span></button>
 </div>
 <div id="compare">
-  <div class="row"><div><h3 id="paired"></h3><p id="explain"></p></div><div class="pair"><select id="first" aria-label="Policy A / 策略 A"></select> vs <select id="second" aria-label="Policy B / 策略 B"></select></div></div>
+  <div class="row"><div><h3 id="paired"></h3><p id="explain"></p></div><div class="pair"><select id="first" aria-label="Policy A"></select> vs <select id="second" aria-label="Policy B"></select></div></div>
   <div id="bars"></div><div id="selection"></div>
 </div>
 <div id="history" hidden>
-  <p lang="en">Only the six 64-game runs cover the entire development set. The eight-game probes and five-game retest use smaller samples. Select a trial to see its original data.</p>
-  <p lang="zh">只有 6 批 64 局试验覆盖完整开发集。8 局小样本与 5 局复测不能直接与全量结果比较。点击编号查看原始数据。</p>
+  <p>Only the six 64-game runs cover the entire development set. The eight-game probes and five-game retest use smaller samples. Select a trial to see its original data.</p>
+
   <div class="tablewrap"><table></table></div>
 </div>
 <div id="method" hidden>
-  <div lang="en"><h3>What is a seed?</h3><p>A seed initializes the sequence of random spawns. Replay the same moves from the same seed to reproduce a game. Once policies choose different moves, the available spawn locations can change. Development used seeds 0–63. No independent evaluation has been run.</p>
+  <div><h3>What is a seed?</h3><p>A seed initializes the sequence of random spawns. Replay the same moves from the same seed to reproduce a game. Once policies choose different moves, the available spawn locations can change. Development used seeds 0–63. No independent evaluation has been run.</p>
   <h3>How does the policy work?</h3><p>Expectimax examines legal moves, enumerates new tiles and estimates the best response. The final policy spends more search effort on the more common 2 tiles. Each decision allows 4,096 direction attempts and 25 ms of CPU time. Late or invalid moves are replaced with the first legal move.</p></div>
-  <div lang="zh"><h3>什么是种子？</h3><p>种子是控制随机过程的整数。用同一种子重放同一串动作，初始棋盘和每次新砖都会相同。不同策略的走法改变空位，因此后续新砖的位置也可能不同。开发集使用 0–63，独立评测尚未进行。</p>
-  <h3>策略如何决策？</h3><p>期望极大搜索依次模拟滑动、新砖生成和下一轮的最佳应对。最终版把更多计算量留给更常出现的 2。每步最多尝试 4,096 个方向，CPU 限时 25 毫秒。超时或非法动作由评测器替换为首个合法方向。</p></div>
-  <div id="incident"></div>
+
+  <div id="incident">
+    <h3>Why can a rerun differ?</h3>
+    <p>Two of 216,380 decisions exceeded the CPU limit. On seed 58, the evaluator replaced down with left on moves 1,855 and 1,856 (zero-based). This game scored 113,660. A retest with no timeouts scored 71,984.</p>
+    <button>Inspect the board before the timeout ↗</button>
+  </div>
   <p><a id="hash" href="https://github.com/shufflgl/heuristic-learning/blob/main/experiments/2048/policy.py"></a></p>
 </div>
 </section>
